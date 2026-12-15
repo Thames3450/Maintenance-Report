@@ -180,6 +180,17 @@ export async function provisionAdminPassword(profileId, password) {
   return payload;
 }
 
+// Device credentials are independent of employee identifiers and never sent to the legacy endpoint.
+export async function loginApprovedDevice(employeeCode, deviceToken) {
+  const sb=requireSupabase();
+  if(!/^\d{4,16}$/.test(employeeCode)||! /^[a-f0-9]{64}$/.test(deviceToken)) throw new Error("อุปกรณ์ยังไม่ได้รับอนุญาต");
+  const res=await fetch(`${CONFIG.supabaseUrl}/functions/v1/admin-device-login`,{method:"POST",headers:{"Content-Type":"application/json",apikey:CONFIG.supabaseKey},body:JSON.stringify({employeeCode,deviceToken})});
+  const payload=await res.json().catch(()=>({}));
+  if(!res.ok||!payload?.session?.access_token||!payload?.session?.refresh_token)throw new Error(payload?.error||"อุปกรณ์ยังไม่ได้รับอนุญาต");
+  const {error}=await sb.auth.setSession(payload.session);if(error)throw error;
+  return payload.session;
+}
+
 export async function loginTechnician(employeeCode) {
   requireSupabase();
   const code = clean(employeeCode);

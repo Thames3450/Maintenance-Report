@@ -1,0 +1,7 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {webcrypto} from 'node:crypto';import {prepareDevice,readDevice,forgetDevice,deviceHash,deviceApprovalSql} from '../src/lib/trustedDevice.js';
+const store=()=>{const m=new Map();return {getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)}};
+test('device hash derived from random 256-bit credential, not employee code',async()=>{const s=store(),h=await prepareDevice('680470',s,webcrypto),t=readDevice('680470',s);assert.match(h,/^[a-f0-9]{64}$/);assert.match(t,/^[a-f0-9]{64}$/);assert.notEqual(h,t);assert.equal(h,await deviceHash(t,webcrypto));});
+test('device is stable until forgotten and bound to code',async()=>{const s=store(),h=await prepareDevice('680470',s,webcrypto);assert.equal(readDevice('680471',s),null);assert.equal(h,await prepareDevice('680470',s,webcrypto));forgetDevice(s);assert.equal(readDevice('680470',s),null);assert.notEqual(h,await prepareDevice('680470',s,webcrypto));});
+test('invalid code is rejected',async()=>{await assert.rejects(prepareDevice('admin',store(),webcrypto));});
+
+test("approval SQL includes only digest and rejects invalid input",()=>{const q=deviceApprovalSql("680470","a".repeat(64));assert.match(q,/role = 'admin'/);assert.match(q,/is_active = true/);assert.throws(()=>deviceApprovalSql("680470'","a".repeat(64)));assert.throws(()=>deviceApprovalSql("680470","invalid"));});

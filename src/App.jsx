@@ -1,9 +1,10 @@
 import { ModernIcon } from "./components/ModernIcon.jsx";
 import React, { useEffect, useMemo, useState } from "react";
 import {
-  isConfigured, loadMyProfile, requestEmailLogin, verifyEmailLoginCode, loginTechnician, requireSupabase, resetLocalSession, signOut,
+  isConfigured, loadMyProfile, requestEmailLogin, verifyEmailLoginCode, loginTechnician, loginApprovedDevice, requireSupabase, resetLocalSession, signOut,
   formatThaiDate, localDateISO, localDayStartUTC, localNextDayStartUTC
 } from "../core.js";
+import { prepareDevice, forgetDevice, readDevice, deviceApprovalSql } from "./lib/trustedDevice.js";
 import { classifyLoginIdentifier, isInvalidProfileSession } from "./lib/loginIdentifier.js";
 import { Icon, Loading, ErrorState } from "./components/UI.jsx";
 import RepairModule from "../repair.js";
@@ -56,12 +57,18 @@ function useHashRoute(){
 
 function Login({notice=""}){
   const [code,setCode]=useState(""),[email,setEmail]=useState(""),[otp,setOtp]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(""),[info,setInfo]=useState("");
+  const [deviceId,setDeviceId]=useState("");
+  async function registerDevice(){setError("");setInfo("");try{setDeviceId(await prepareDevice(code.trim()));}catch(e){setError(e.message||"ไม่สามารถลงทะเบียนอุปกรณ์ได้")}}
   async function submit(e){
     e.preventDefault();setError("");setInfo("");setBusy(true);
     try{
       if(email){await verifyEmailLoginCode(email,otp);return}
       const identifier=classifyLoginIdentifier(code);
-      if(identifier.kind==="employee") await loginTechnician(identifier.value);
+      if(identifier.kind==="employee") {
+        const secret=readDevice(identifier.value);
+        if(secret) await loginApprovedDevice(identifier.value,secret);
+        else await loginTechnician(identifier.value);
+      }
       else {
         await requestEmailLogin(identifier.value);
         setEmail(identifier.value);setOtp("");
@@ -77,15 +84,17 @@ function Login({notice=""}){
     <div className="auth-brand"><div className="auth-mark"><Icon name="repair" size={30}/></div><div><h1>MVR Smart Maintenance</h1><small>MAINTENANCE MANAGEMENT SYSTEM</small></div></div>
     <span className="auth-badge">Employee Access</span>
     <h2 className="auth-title">{email?"ยืนยันตัวตน":"เข้าสู่ระบบ"}</h2>
-    <p className="auth-desc">{email?`ใช้รหัสจากอีเมล ${email} เพื่อยืนยันบัญชี` : "ช่างและหัวหน้างานใช้รหัสพนักงาน ผู้ดูแลระบบยืนยันอีเมลเมื่อไม่มีเซสชัน ระบบจะจดจำการเข้าสู่ระบบบนเบราว์เซอร์เดิม หากเป็นอุปกรณ์ร่วมกัน โปรดออกจากระบบเมื่อใช้งานเสร็จ"}</p>
+    <p className="auth-desc">{email?`ใช้รหัสจากอีเมล ${email} เพื่อยืนยันบัญชี` : "กรอกรหัสพนักงานเพื่อเข้าสู่ระบบ ผู้ดูแลระบบลงทะเบียนอุปกรณ์ครั้งแรกแล้วใช้รหัสพนักงานได้ ไม่ต้องเปิดอีเมล"}</p>
     <form onSubmit={submit}>
-      {email?<><label htmlFor="login-otp">รหัส OTP จากอีเมล</label><input id="login-otp" className="auth-input mono" value={otp} onChange={e=>{setOtp(e.target.value.replace(/[^0-9]/g,"").slice(0,10));setError("")}} inputMode="numeric" autoComplete="one-time-code" placeholder="กรอกรหัสที่ได้รับ" required disabled={busy}/></>:<><label htmlFor="login-identifier">รหัสพนักงาน / อีเมล</label><input id="login-identifier" className="auth-input" value={code} onChange={e=>{setCode(e.target.value);setError("");setInfo("")}} autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="รหัสพนักงาน หรืออีเมล" required disabled={busy}/></>}
+      {email?<><label htmlFor="login-otp">รหัส OTP จากอีเมล</label><input id="login-otp" className="auth-input mono" value={otp} onChange={e=>{setOtp(e.target.value.replace(/[^0-9]/g,"").slice(0,10));setError("")}} inputMode="numeric" autoComplete="one-time-code" placeholder="กรอกรหัสที่ได้รับ" required disabled={busy}/></>:<><label htmlFor="login-identifier">รหัสพนักงาน / อีเมล</label><input id="login-identifier" className="auth-input" value={code} onChange={e=>{setCode(e.target.value);setDeviceId("");setError("");setInfo("")}} autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="รหัสพนักงาน หรืออีเมล" required disabled={busy}/></>}
       {notice&&!email&&<div className="auth-notice"><Icon name="warning" size={17}/><span>{notice}</span></div>}
-      {error&&<div className="auth-error" role="alert">{error}{!email&&/^\d{4,16}$/.test(code.trim())?<p>หากเป็นผู้ดูแลระบบ ให้กรอกอีเมลที่ผูกกับบัญชีเพื่อยืนยันตัวตน</p>:null}</div>}
+      {error&&<div className="auth-error" role="alert">{error}{!email&&/^\d{4,16}$/.test(code.trim())?<p>หากเป็นผู้ดูแลระบบ ให้ลงทะเบียนอุปกรณ์และอนุมัติใน Dashboard ก่อน</p>:null}</div>}
       {info&&<div className="auth-notice" role="status">{info}</div>}
       <button className="auth-submit" disabled={busy}>{busy?"กำลังตรวจสอบ…":email?"ยืนยันรหัส":"เข้าสู่ระบบ"}</button>
       {email&&<div className="auth-otp-actions"><button type="button" onClick={back} disabled={busy}>เปลี่ยนอีเมล</button><button type="button" onClick={resend} disabled={busy}>ส่งรหัสใหม่</button></div>}
     </form>
+    {!email&&/^\d{4,16}$/.test(code.trim())&&<div className="auth-otp-actions" style={{flexWrap:"wrap",gap:8}}><button type="button" onClick={registerDevice} disabled={busy}>ลงทะเบียนอุปกรณ์ Admin</button>{readDevice(code.trim())&&<button type="button" onClick={()=>{forgetDevice();setDeviceId("");setError("");setInfo("ลืมอุปกรณ์นี้แล้ว")}}>ลืมอุปกรณ์</button>}</div>}
+    {deviceId&&<div className="auth-notice" style={{display:"block",overflowWrap:"anywhere"}}><p>รหัสอนุมัติอุปกรณ์ (ไม่ใช่รหัสลับ)</p><code>{deviceId}</code><p>คัดลอกคำสั่งด้านล่างไปวางใน Supabase SQL Editor และกด Run หนึ่งครั้ง จากนั้นกลับมากดเข้าสู่ระบบ</p><button type="button" className="btn ghost" onClick={()=>navigator.clipboard.writeText(deviceApprovalSql(code.trim(),deviceId)).then(()=>setInfo("คัดลอกคำสั่ง SQL แล้ว")).catch(()=>setError("คัดลอกไม่สำเร็จ ให้เลือกข้อความด้านบน"))}>คัดลอกคำสั่งอนุมัติ SQL</button><a className="btn ghost" href="https://supabase.com/dashboard/project/hftlogubohbjiivcvkut/sql/new" target="_blank" rel="noopener noreferrer">เปิด SQL Editor</a></div>}
     <p className="auth-foot">Supabase Auth · Row Level Security · Private Storage</p>
   </div></div>;
 }

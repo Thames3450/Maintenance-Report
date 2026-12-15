@@ -1,8 +1,10 @@
+import { ModernIcon } from "./components/ModernIcon.jsx";
 import React, { useEffect, useMemo, useState } from "react";
 import {
-  isConfigured, loadMyProfile, loginAdmin, loginTechnician, requireSupabase, resetLocalSession, signOut,
+  isConfigured, loadMyProfile, requestEmailLogin, loginTechnician, requireSupabase, resetLocalSession, signOut,
   formatThaiDate, localDateISO, localDayStartUTC, localNextDayStartUTC
 } from "../core.js";
+import { classifyLoginIdentifier } from "./lib/loginIdentifier.js";
 import { Icon, Loading, ErrorState } from "./components/UI.jsx";
 import RepairModule from "../repair.js";
 import PMModule from "../pm.js";
@@ -13,6 +15,8 @@ import TeamManagement from "./modules/team_management.jsx";
 import MyWorkspace from "./modules/my_workspace.jsx";
 import SpareRequests from "./modules/spare_requests.jsx";
 import NotificationsModule from "./modules/notifications.jsx";
+
+import {CentralData,AuditCenter,MachineProfile,Intelligence,RCA} from "./modules/enterprise.jsx";
 
 const TECH_NAV=[
   {key:"repair",label:"กรอกรายงาน",icon:"report"},
@@ -34,7 +38,12 @@ const ADMIN_NAV=[
   {key:"spare",label:"Spare Requests",sub:"รวบรวมความต้องการอะไหล่",icon:"spare",group:"MAINTENANCE"},
   {key:"pm",label:"PM / TPM",sub:"แผนบำรุงรักษา",icon:"pm",group:"MAINTENANCE"},
   {key:"notify",label:"Notifications",sub:"การแจ้งเตือนมือถือ",icon:"bell",group:"SYSTEM"},
-  {key:"admin",label:"System Settings",sub:"ตั้งค่าระบบ",icon:"admin",group:"SYSTEM"}
+  {key:"machine360",label:"Machine 360°",sub:"ข้อมูลรายเครื่อง",icon:"repair",group:"MAINTENANCE"},
+  {key:"intelligence",label:"Intelligence",sub:"วิเคราะห์ข้อมูล",icon:"dashboard",group:"CONTROL"},
+  {key:"rca",label:"RCA & Improvement",sub:"สาเหตุและมาตรการ",icon:"checklist",group:"CONTROL"},
+  {key:"central",label:"Central Data",sub:"จัดการข้อมูลหลายรายการ",icon:"admin",group:"SYSTEM"},
+  {key:"audit",label:"Audit Log",sub:"ประวัติแก้ไขรายงาน",icon:"history",group:"SYSTEM"},
+  {key:"admin",label:"Data Management",sub:"จัดการข้อมูลและระบบ",icon:"admin",group:"SYSTEM"}
 ];
 
 function useHashRoute(){
@@ -46,25 +55,31 @@ function useHashRoute(){
 }
 
 function Login({notice=""}){
-  const [mode,setMode]=useState("technician"),[code,setCode]=useState(""),[password,setPassword]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState("");
+  const [code,setCode]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(""),[info,setInfo]=useState("");
   async function submit(e){
-    e.preventDefault();setError("");setBusy(true);
-    try{mode==="technician"?await loginTechnician(code):await loginAdmin(code,password)}
+    e.preventDefault();setError("");setInfo("");setBusy(true);
+    try{
+      const identifier=classifyLoginIdentifier(code);
+      if(identifier.kind==="employee") await loginTechnician(identifier.value);
+      else {
+        await requestEmailLogin(identifier.value);
+        setInfo("หากอีเมลนี้มีบัญชีและระบบอนุญาตให้ส่งอีเมล กรุณาเปิดลิงก์เข้าสู่ระบบจากกล่องจดหมาย (ตรวจสอบ Spam ด้วย)");
+      }
+    }
     catch(err){setError(err.message||"เข้าสู่ระบบไม่สำเร็จ")}
     finally{setBusy(false)}
   }
   return <div className="auth-page"><div className="auth-card">
     <div className="auth-brand"><div className="auth-mark"><Icon name="repair" size={30}/></div><div><h1>MVR Smart Maintenance</h1><small>MAINTENANCE MANAGEMENT SYSTEM</small></div></div>
-    <div className="auth-tabs"><button type="button" className={mode==="technician"?"active":""} onClick={()=>{setMode("technician");setError("")}}>รหัสพนักงาน</button><button type="button" className={mode==="admin"?"active":""} onClick={()=>{setMode("admin");setError("")}}>ผู้ดูแลระบบ</button></div>
-    <span className="auth-badge">{mode==="technician"?"Technician / Supervisor":"บัญชีผู้ดูแลระบบ"}</span>
-    <h2 className="auth-title">{mode==="technician"?"เข้าสู่ระบบด้วยรหัสพนักงาน":"Admin Control Center"}</h2>
-    <p className="auth-desc">{mode==="technician"?"ช่างและหัวหน้างานใช้รหัสพนักงาน ระบบจะเปิดเมนูตามสิทธิ์โดยอัตโนมัติ":"เข้าสู่ระบบด้วยชื่อผู้ใช้และรหัสผ่านของ Admin"}</p>
+    <span className="auth-badge">Employee Access</span>
+    <h2 className="auth-title">เข้าสู่ระบบ</h2>
+    <p className="auth-desc">ช่างและหัวหน้างานใช้รหัสพนักงาน ผู้ดูแลระบบใช้อีเมลที่ผูกกับบัญชีเพื่อรับลิงก์เข้าสู่ระบบ ไม่ต้องจำรหัสผ่าน ระบบเปิดเมนูตามสิทธิ์ที่กำหนดไว้</p>
     <form onSubmit={submit}>
-      <label>{mode==="technician"?"รหัสพนักงาน":"ชื่อผู้ใช้"}</label>
-      <input className={`auth-input ${mode==="technician"?"mono":""}`} value={code} onChange={e=>setCode(e.target.value)} inputMode={mode==="technician"?"numeric":"text"} autoComplete={mode==="admin"?"username":"off"} placeholder={mode==="technician"?"กรอกรหัสพนักงาน":"ชื่อผู้ใช้"}/>
-      {mode==="admin"&&<><label>รหัสผ่าน</label><input className="auth-input" type="password" value={password} onChange={e=>setPassword(e.target.value)} autoComplete="current-password" placeholder="รหัสผ่าน"/></>}
+      <label htmlFor="login-identifier">รหัสพนักงาน / อีเมล</label>
+      <input id="login-identifier" className="auth-input" value={code} onChange={e=>{setCode(e.target.value);setError("");setInfo("")}} autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="รหัสพนักงาน หรืออีเมล" required disabled={busy}/>
       {notice&&<div className="auth-notice"><Icon name="warning" size={17}/><span>{notice}</span></div>}
-      {error&&<div className="auth-error">{error}</div>}
+      {error&&<div className="auth-error" role="alert">{error}</div>}
+      {info&&<div className="auth-notice" role="status">{info}</div>}
       <button className="auth-submit" disabled={busy}>{busy?"กำลังตรวจสอบ…":"เข้าสู่ระบบ"}</button>
     </form>
     <p className="auth-foot">Supabase Auth · Row Level Security · Private Storage</p>
@@ -142,7 +157,7 @@ export default function App(){
       const stale=["PROFILE_NOT_FOUND","PROFILE_DISABLED","AUTH_TIMEOUT"].includes(e?.code)||/JWT|token|session|เซสชัน/i.test(e?.message||"");
       if(stale){
         await resetLocalSession();
-        if(ok){setProfile(null);setError("");setAuthNotice("ระบบล้างเซสชันเดิมให้แล้ว กรุณาเข้าสู่ระบบใหม่ด้วยรหัสพนักงานปัจจุบัน");setSession(null);location.hash=""}
+        if(ok){setProfile(null);setError("");setAuthNotice("ระบบล้างเซสชันเดิมให้แล้ว กรุณาเข้าสู่ระบบใหม่ด้วยรหัสพนักงานหรืออีเมลที่เชื่อมกับบัญชี");setSession(null);location.hash=""}
       }else{setError(e?.message||"โหลดสิทธิ์ผู้ใช้งานไม่สำเร็จ");setProfile(null)}
     });
     return()=>{ok=false}
@@ -156,18 +171,18 @@ export default function App(){
   if(error)return <ErrorState message={error}/>;
   if(!profile)return <Loading text="กำลังโหลดสิทธิ์ผู้ใช้งาน…"/>;
   const safeRoute=admin?route:supervisor?(["history","spare"].includes(route)?route:"history"):(["repair","history","pm","spare","notify"].includes(route)?route:"repair");
-  const View=(safeRoute==="repair"||safeRoute==="history")?RepairModule:safeRoute==="pm"?PMModule:safeRoute==="admin"?AdminModule:safeRoute==="work"?WorkBoard:safeRoute==="team"?TeamManagement:safeRoute==="mywork"?MyWorkspace:safeRoute==="spare"?SpareRequests:safeRoute==="notify"?NotificationsModule:null;
+  const View=(safeRoute==="repair"||safeRoute==="history")?RepairModule:safeRoute==="pm"?PMModule:safeRoute==="admin"?AdminModule:safeRoute==="work"?WorkBoard:safeRoute==="team"?TeamManagement:safeRoute==="mywork"?MyWorkspace:safeRoute==="spare"?SpareRequests:safeRoute==="notify"?NotificationsModule:safeRoute==="central"?CentralData:safeRoute==="audit"?AuditCenter:safeRoute==="machine360"?MachineProfile:safeRoute==="intelligence"?Intelligence:safeRoute==="rca"?RCA:null;
   if(admin){
     return <div className="page admin-portal admin-shell">
       <AdminSidebar route={safeRoute} profile={profile} go={go} logout={logout} open={sidebarOpen} onClose={()=>setSidebarOpen(false)}/>
       <div className="admin-stage">
         <header className="admin-mobile-bar"><button className="admin-menu-btn" onClick={()=>setSidebarOpen(true)} aria-label="เปิดเมนู"><span/><span/><span/></button><div><b>{ADMIN_NAV.find(n=>n.key===safeRoute)?.label||"Command Center"}</b><small>{ADMIN_NAV.find(n=>n.key===safeRoute)?.sub||"ศูนย์ควบคุม"}</small></div><div className="avatar">{profile.full_name?.trim()?.slice(0,1)||"?"}</div></header>
-        <main className="content admin-content">{safeRoute==="home"?<CommandCenter profile={profile} go={go}/>:<View profile={profile} go={go} viewMode={safeRoute==="history"?"history":safeRoute==="repair"?"wizard":undefined}/>}</main>
+        <main className="content admin-content">{safeRoute==="home"||!View?<CommandCenter profile={profile} go={go}/>:<View key={safeRoute} profile={profile} go={go} viewMode={safeRoute==="history"?"history":safeRoute==="repair"?"wizard":undefined}/>}</main>
       </div><div id="toast-root"/>
     </div>;
   }
-  return <div className="page tech-portal"><header className="topbar"><button className="brand" onClick={()=>go(supervisor?"history":"repair")} style={{border:0,background:"transparent",padding:0,cursor:"pointer"}}><span className="brand-mark"><Icon name="repair" size={28}/></span><span className="brand-text"><span className="brand-title">MVR Smart Maintenance</span><span className="brand-sub">MAINTENANCE SYSTEM</span></span></button><nav className="desktop-nav">{allowed.map(n=><button key={n.key} className={safeRoute===n.key?"active":""} onClick={()=>go(n.key)}><Icon name={n.icon} size={20}/><span>{n.label}</span></button>)}</nav><div className="top-actions"><div className="user-chip"><div className="avatar">{profile.full_name?.trim()?.slice(0,1)||"?"}</div><div><div className="user-name">{profile.full_name}</div><div className="user-meta">{supervisor?"Supervisor":"Technician"} · {profile.departments?.dept_code||"-"}{profile.shift?` · ${profile.shift}`:""}</div></div></div><button className="icon-btn" onClick={logout} aria-label="ออกจากระบบ"><Icon name="logout" size={18}/></button></div></header>
-  <main className="content"><View profile={profile} go={go} viewMode={safeRoute==="history"?"history":safeRoute==="repair"?"wizard":undefined}/></main>
-  <nav className="bottom-nav">{allowed.map(n=><button key={n.key} className={safeRoute===n.key?"active":""} onClick={()=>go(n.key)}><span className="nav-ico"><Icon name={n.icon} size={18}/></span><span>{n.label}</span></button>)}</nav><div id="toast-root"/></div>;
+  return <div className="page tech-portal"><header className="topbar"><button className="brand" onClick={()=>go(supervisor?"history":"repair")} style={{border:0,background:"transparent",padding:0,cursor:"pointer"}}><span className="brand-mark"><Icon name="repair" size={29}/></span><span className="brand-text"><span className="brand-title">MVR Smart Maintenance</span><span className="brand-sub">MAINTENANCE SYSTEM</span></span></button><nav className="desktop-nav" aria-label="เมนูงานซ่อมบำรุง">{allowed.map(n=><button key={n.key} className={safeRoute===n.key?"active":""} aria-current={safeRoute===n.key?"page":undefined} onClick={()=>go(n.key)}><ModernIcon name={n.icon} size={20}/><span>{n.label}</span></button>)}</nav><div className="top-actions"><div className="user-chip"><div className="avatar">{profile.full_name?.trim()?.slice(0,1)||"?"}</div><div><div className="user-name">{profile.full_name}</div><div className="user-meta">{supervisor?"Supervisor":"Technician"} · {profile.departments?.dept_code||"-"}{profile.shift?` · ${profile.shift}`:""}</div></div></div><button className="icon-btn" onClick={logout} aria-label="ออกจากระบบ"><ModernIcon name="logout" size={21}/></button></div></header>
+  <main className="content"><View key={safeRoute} profile={profile} go={go} viewMode={safeRoute==="history"?"history":safeRoute==="repair"?"wizard":undefined}/></main>
+  <nav className="bottom-nav" aria-label="เมนูงานซ่อมบำรุง">{allowed.map(n=><button key={n.key} className={safeRoute===n.key?"active":""} aria-current={safeRoute===n.key?"page":undefined} onClick={()=>go(n.key)}><span className="nav-ico"><ModernIcon name={n.icon} size={23}/></span><span>{n.label}</span></button>)}</nav><div id="toast-root"/></div>;
 
 }

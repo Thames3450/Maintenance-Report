@@ -1,3 +1,5 @@
+import { ModernIcon, groupIcon } from "../components/ModernIcon.jsx";
+import { repairInterval } from "../lib/repairTime.js";
 import React, { useEffect, useMemo, useState } from "react";
 import {
   requireSupabase, localDateISO, localDayStartUTC, localNextDayStartUTC,
@@ -25,24 +27,17 @@ const VACUUM_PROBLEM_SYSTEMS=[
 
 function blankForm(){
   return {
-    repair_date:localDateISO(), group_id:"", machine_id:"", area_point_id:"", area_point_text:"",
+    repair_date:localDateISO(), finish_date:localDateISO(), group_id:"", machine_id:"", area_point_id:"", area_point_text:"",
     problem_id:"", problem_system:"", symptom:"", problem_type:"", cause_id:"", cause:"", action_id:"", action_taken:"",
     ij_zone_code:"", ij_component_code:"", ij_symptom_code:"", ij_mold_model:"",
-    severity:"medium", status:"", start_time:new Date().toTimeString().slice(0,5), end_time:"",
+    severity:"medium", status:"", start_time:new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Bangkok",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date()), end_time:"",
     spare_parts:"", remark:""
   };
 }
-function localISO(date,time){
-  if(!date||!time)return null;
-  const d=new Date(`${date}T${time}:00+07:00`);
-  return Number.isNaN(d.getTime())?null:d.toISOString();
-}
-function lossPreview(f){
-  if(!f.start_time||!f.end_time)return 0;
-  const a=new Date(`${f.repair_date}T${f.start_time}:00+07:00`);
-  const b=new Date(`${f.repair_date}T${f.end_time}:00+07:00`);
-  if(b<a)b.setDate(b.getDate()+1);
-  return Math.max(0,Math.round((b-a)/60000));
+function lossPreview(f){return repairInterval(f).minutes;}
+function repairDateRange(row){
+  const a=formatThaiDate(row.started_at),b=formatThaiDate(row.finished_at);
+  return row.finished_at&&a!==b?`${a} – ${b}`:a;
 }
 function normalizeText(v){return clean(v).toLowerCase()}
 
@@ -118,27 +113,30 @@ function RepairPhotoPicker({type,label,file,onChange,missing=false,disabled=fals
 }
 
 function WizardSteps({step,onStep}){
-  return <div className="wizard-steps" aria-label="ขั้นตอนรายงานซ่อม">
+  return <section className="wizard-progress" aria-label="ขั้นตอนรายงานซ่อม">
+    <div className="wizard-progress-heading"><span>ขั้นตอน {step} / {STEP_LABELS.length}</span><b aria-live="polite">{STEP_LABELS[step-1]}</b></div>
+    <div className="wizard-steps">
     {STEP_LABELS.map((label,i)=>{
       const n=i+1,done=n<step,active=n===step;
-      return <button type="button" key={label} className={`wizard-step ${active?"active":""} ${done?"done":""}`} onClick={()=>done&&onStep(n)} disabled={!done&&!active}>
-        <span className="wizard-step-no">{done?<Icon name="check" size={16}/>:n}</span>
+      return <button type="button" key={label} className={`wizard-step ${active?"active":""} ${done?"done":""}`} onClick={()=>done&&onStep(n)} disabled={!done} aria-current={active?"step":undefined} aria-label={`ขั้นตอน ${n}: ${label}${done?" (เสร็จแล้ว)":""}`}>
+        <span className="wizard-step-no">{done?<ModernIcon name="check" size={16}/>:n}</span>
         <span className="wizard-step-label">{label}</span>
       </button>;
     })}
-  </div>
+    </div>
+  </section>
 }
 
 function ChoiceCard({selected,onClick,title,sub,mono=false,icon="machine",disabled=false,imageUrl="",tag=""}){
-  return <button type="button" disabled={disabled} onClick={onClick} className={`select-card ${selected?"selected":""}`}>
-    <span className={`select-card-media ${imageUrl?"has-image":""}`}>{imageUrl?<img src={imageUrl} alt={title}/>:<span className="select-card-icon"><Icon name={selected?"check":icon} size={24}/></span>}</span>
+  return <button type="button" disabled={disabled} onClick={onClick} aria-pressed={selected} className={`select-card ${selected?"selected":""}`}>
+    <span className={`select-card-media ${imageUrl?"has-image":""}`}>{imageUrl?<img src={imageUrl} alt="" loading="lazy"/>:<span className="select-card-icon"><ModernIcon name={icon} size={29}/></span>}</span>
     <span className="select-card-copy">{tag&&<small className="select-card-tag">{tag}</small>}<b className={mono?"mono":""}>{title}</b>{sub&&<small>{sub}</small>}</span>
-    <span className="select-card-mark">{selected?"เลือกแล้ว":"เลือก"}</span>
+    <span className="select-card-mark" aria-hidden="true"><ModernIcon name={selected?"check":"chevron"} size={20}/></span>
   </button>
 }
 
 function SearchBox({value,onChange,placeholder="ค้นหา…"}){
-  return <div className="search-box"><Icon name="search" size={18}/><input value={value} onChange={e=>onChange(e.target.value)} placeholder={placeholder}/></div>
+  return <div className="search-box"><ModernIcon name="search" size={20}/><input type="search" value={value} onChange={e=>onChange(e.target.value)} placeholder={placeholder} aria-label={placeholder}/>{value&&<button type="button" className="wizard-search-clear" onClick={()=>onChange("")} aria-label="ล้างคำค้นหา">×</button>}</div>
 }
 
 function ValidationCard({issues,onJump}){
@@ -232,9 +230,9 @@ function Wizard({profile,onSaved}){
     }catch{}
   },[machines.length]);
 
-  function patch(k,v){setMessage("");setForm(f=>({...f,[k]:v}))}
-  function chooseGroup(id){setValidationIssues([]);setForm(f=>({...f,group_id:id,machine_id:"",area_point_id:"",problem_id:"",problem_system:"",symptom:"",cause_id:"",action_id:"",ij_zone_code:"",ij_component_code:"",ij_symptom_code:"",ij_mold_model:""}));setQuery("");setStep(2)}
-  function chooseMachine(id){setValidationIssues([]);setForm(f=>({...f,machine_id:id,area_point_id:"",problem_id:"",problem_system:"",symptom:"",cause_id:"",action_id:"",ij_zone_code:"",ij_component_code:"",ij_symptom_code:"",ij_mold_model:""}));setQuery("");setStep(3)}
+  function patch(k,v){setMessage("");setForm(f=>({...f,[k]:v,...(k==="repair_date"&&(f.finish_date===f.repair_date||!f.finish_date||f.finish_date<v)?{finish_date:v}:{})}))}
+  function chooseGroup(id){setValidationIssues([]);setForm(f=>({...f,group_id:id,machine_id:"",area_point_id:"",problem_id:"",problem_system:"",symptom:"",cause_id:"",action_id:"",ij_zone_code:"",ij_component_code:"",ij_symptom_code:"",ij_mold_model:""}));setQuery("");setStep(2);window.scrollTo({top:0,behavior:"smooth"})}
+  function chooseMachine(id){setValidationIssues([]);setForm(f=>({...f,machine_id:id,area_point_id:"",problem_id:"",problem_system:"",symptom:"",cause_id:"",action_id:"",ij_zone_code:"",ij_component_code:"",ij_symptom_code:"",ij_mold_model:""}));setQuery("");setStep(3);window.scrollTo({top:0,behavior:"smooth"})}
 
   const visibleGroups=useMemo(()=>groups.filter(g=>!query||normalizeText(`${g.group_name} ${g.group_code}`).includes(normalizeText(query))),[groups,query]);
   const groupMachines=useMemo(()=>machines.filter(m=>m.machine_group_id===form.group_id&&(!query||normalizeText(`${m.machine_no} ${m.machine_name} ${m.production_line}`).includes(normalizeText(query)))),[machines,form.group_id,query]);
@@ -292,6 +290,8 @@ function Wizard({profile,onSaved}){
       if(freeCauseAction&&!clean(form.action_taken))issues.push({step:4,label:"ยังไม่ได้กรอกวิธีแก้ไข",detail:"กรอกวิธีการแก้ไขที่ทำจริง"});
     }
     if(n===5){
+      if(!form.repair_date||!form.finish_date)issues.push({step:5,label:"ระบุวันที่เริ่มและวันที่ซ่อมเสร็จให้ครบ"});
+      if(form.repair_date&&form.finish_date&&form.start_time&&form.end_time&&repairInterval(form).minutes===null)issues.push({step:5,label:"วันที่และเวลาซ่อมเสร็จต้องไม่ก่อนเวลาเริ่ม",detail:"หากซ่อมข้ามวัน ให้เลือกวันที่ซ่อมเสร็จจริง"});
       if(!form.start_time)issues.push({step:5,label:"ยังไม่ได้ระบุเวลาเริ่มซ่อม",detail:"กรอกเวลาเริ่มงานซ่อม"});
       if(!form.end_time)issues.push({step:5,label:"ยังไม่ได้ระบุเวลาซ่อมเสร็จ",detail:"ต้องระบุเวลาจบเพื่อคำนวณ Loss Time"});
       if(!form.status)issues.push({step:5,label:"ยังไม่ได้เลือกผลหลังซ่อม",detail:"เลือก ใช้งานได้ปกติ / ไม่มีอะไหล่ / ต้องติดตามต่อ"});
@@ -343,9 +343,8 @@ function Wizard({profile,onSaved}){
       uploaded.push(...uploadResults.filter(x=>x.status==="fulfilled").map(x=>x.value));
       const failedUpload=uploadResults.find(x=>x.status==="rejected");
       if(failedUpload)throw failedUpload.reason||new Error("อัปโหลดรูปภาพไม่สำเร็จ กรุณาลองใหม่");
-      const started=localISO(form.repair_date,form.start_time);
-      let finished=form.end_time?localISO(form.repair_date,form.end_time):null;
-      if(started&&finished&&new Date(finished)<new Date(started)){const d=new Date(finished);d.setDate(d.getDate()+1);finished=d.toISOString()}
+      const {started,finished,minutes}=repairInterval(form);
+      if(minutes===null)throw new Error("วันที่หรือเวลาซ่อมไม่ถูกต้อง");
       const payload={
         id:reportId,machine_id:form.machine_id,machine_group_id:form.group_id,
         area_point_id:isIJInjection?null:(form.area_point_id||null),area_point_snapshot:isIJInjection?(selectedIJComponent?.name_th||null):(freeMachineProblem?clean(form.area_point_text)||null:selectedPoint?.point_name||null),
@@ -374,18 +373,18 @@ function Wizard({profile,onSaved}){
   return <div className="stack repair-wizard-wrap">
     <FloatingValidationAlert issues={validationIssues} onDismiss={()=>setValidationIssues([])} onJump={n=>{setStep(n);setQuery("");window.scrollTo({top:0,behavior:"smooth"})}}/>
     <div className="wizard-profile card flat">
-      <div className="wizard-profile-left"><Avatar name={profile.full_name} size={44}/><div><b>{profile.full_name}</b><span><span className="mono">{profile.employee_code}</span> · {profile.departments?.dept_code||"-"}</span></div></div>
-      <div className="wizard-profile-right"><span>วันที่รายงาน</span><b className="mono">{form.repair_date}</b></div>
+      <div className="wizard-profile-left"><Avatar name={profile.full_name} size={44}/><div><b>{profile.full_name}</b><div className="wizard-profile-meta"><span className="mono">{profile.employee_code}</span><span className="wizard-dept-tag">{profile.departments?.dept_code||"-"}</span></div></div></div>
+      <div className="wizard-profile-right"><span><ModernIcon name="calendar" size={15}/> วันที่รายงาน</span><b className="mono">{form.repair_date}</b></div>
     </div>
-    <WizardSteps step={step} onStep={n=>{setValidationIssues([]);setStep(n)}}/>
+    <WizardSteps step={step} onStep={n=>{setValidationIssues([]);setStep(n);setQuery("");window.scrollTo({top:0,behavior:"smooth"})}}/>
     {message&&<div className={`notice ${message.includes("เรียบร้อย")?"success":"danger"}`}><Icon name={message.includes("เรียบร้อย")?"check":"alert"} size={18}/><span>{message}</span></div>}
     <ValidationCard issues={validationIssues} onJump={n=>{setValidationIssues([]);setStep(n);window.scrollTo({top:0,behavior:"smooth"})}}/>
 
     <section className="wizard-panel">
       {step===1&&<>
         <CardTitle icon="machine" title="เลือกกลุ่มเครื่องจักร" sub="ระบบแสดงเฉพาะกลุ่มเครื่องในแผนกของคุณ"/>
-        <SearchBox value={query} onChange={setQuery} placeholder="ค้นหากลุ่มเครื่อง เช่น Inner Liner / Door Liner"/>
-        {!visibleGroups.length?<Empty title="ยังไม่มีกลุ่มเครื่อง" text="ติดต่อผู้ดูแลระบบเพื่อเพิ่ม Machine Group"/>:<div className="selection-grid">{visibleGroups.map(g=><ChoiceCard key={g.id} selected={form.group_id===g.id} onClick={()=>chooseGroup(g.id)} title={g.group_name} sub={`${machines.filter(m=>m.machine_group_id===g.id).length} เครื่อง`} icon="machine" imageUrl={groupCoverImages[g.id]||""} tag={g.group_code||"กลุ่มเครื่อง"}/>)}</div>}
+        <SearchBox value={query} onChange={setQuery} placeholder="ค้นหากลุ่มเครื่องจักร…"/>
+        {!visibleGroups.length?<Empty title={query?"ไม่พบกลุ่มเครื่องที่ค้นหา":"ยังไม่มีกลุ่มเครื่อง"} text={query?"ลองเปลี่ยนคำค้นหาหรือล้างช่องค้นหา":"ติดต่อผู้ดูแลระบบเพื่อเพิ่ม Machine Group"}/>:<div className="selection-grid">{visibleGroups.map(g=><ChoiceCard key={g.id} selected={form.group_id===g.id} onClick={()=>chooseGroup(g.id)} title={g.group_name} sub={`${machines.filter(m=>m.machine_group_id===g.id).length} เครื่อง`} icon={groupIcon(`${g.group_code||""} ${g.group_name||""}`)} imageUrl={groupCoverImages[g.id]||""} tag={g.group_code||"กลุ่มเครื่อง"}/>)}</div>}
       </>}
       {step===2&&<>
         <CardTitle icon="machine" title={`เลือกหมายเลขเครื่อง${selectedGroup?` · ${selectedGroup.group_name}`:""}`} sub="เลือกเครื่องจริงที่จะบันทึกรายงาน"/>
@@ -467,7 +466,9 @@ function Wizard({profile,onSaved}){
       </>}
       {step===5&&<>
         <CardTitle icon="clock" title="เวลา ผลหลังซ่อม และรูปภาพการซ่อม" sub="กรอกเวลา เลือกผลหลังซ่อม และแนบรูปบังคับครบ 3 รูปก่อนเข้าสู่หน้าทบทวน"/>
-        <div className="field-grid cols-4"><div className="field"><label>วันที่ซ่อม</label><input className="input" type="date" value={form.repair_date} onChange={e=>patch("repair_date",e.target.value)}/></div><div className="field"><label>เวลาเริ่ม <span className="req">*</span></label><input className="input mono" type="time" value={form.start_time} onChange={e=>patch("start_time",e.target.value)}/></div><div className="field"><label>เวลาซ่อมเสร็จ</label><input className="input mono" type="time" value={form.end_time} onChange={e=>patch("end_time",e.target.value)}/></div><div className="field"><label>Loss Time</label><div className={`computed-box ${loss>=60?"warn":""}`}><b className="mono">{loss}</b><span>นาที</span></div></div></div>
+        <div className="field-grid cols-2 repair-time-grid"><div className="field"><label>วันที่เริ่มซ่อม <span className="req">*</span></label><input className="input" type="date" value={form.repair_date} onChange={e=>patch("repair_date",e.target.value)}/></div><div className="field"><label>เวลาเริ่ม <span className="req">*</span></label><input className="input mono" type="time" value={form.start_time} onChange={e=>patch("start_time",e.target.value)}/></div><div className="field"><label>วันที่ซ่อมเสร็จ <span className="req">*</span></label><input className="input" type="date" min={form.repair_date} value={form.finish_date} onChange={e=>patch("finish_date",e.target.value)}/></div><div className="field"><label>เวลาซ่อมเสร็จ <span className="req">*</span></label><input className="input mono" type="time" value={form.end_time} onChange={e=>patch("end_time",e.target.value)}/></div><div className="field"><label>Loss Time</label><div className={`computed-box ${loss>=60?"warn":""}`}><b className="mono">{loss??"—"}</b><span>นาที</span></div></div></div>
+        <p className="repair-time-help">ระบุวันและเวลาจริง (เวลาไทย UTC+7) หากซ่อมข้ามวันให้เลือกวันที่เสร็จเอง · Loss Time เป็นช่วงเวลาต่อเนื่องที่เครื่องหยุด</p>
+        {loss===null&&form.start_time&&form.end_time&&<div className="notice danger">กรุณาตรวจสอบวันที่และเวลาเริ่ม–เสร็จ</div>}
         {isIJMaterialLeak&&<div className="material-leak-required-card" style={{marginTop:12}}><div><b>Material Leak — ยืนยันข้อมูลโมล <span className="req">*</span></b><p>โมลที่เกิดการรั่ว: <strong>{form.ij_mold_model||"ยังไม่ได้กรอก"}</strong> · ต้องเป็นรุ่น/รหัสโมล ไม่ใช่รุ่นเครื่อง Injection</p></div><div className="field"><label>รุ่นโมล / Mold No. <span className="req">*</span></label><input className="input" value={form.ij_mold_model} onChange={e=>patch("ij_mold_model",e.target.value)} placeholder="เช่น M-650-09 / GR-B22"/></div></div>}
         <div className="field-grid cols-3" style={{marginTop:12}}><div className="field"><label>ผลหลังซ่อม <span className="req">*</span></label><SearchSelect value={form.status} onChange={v=>patch("status",v)} placeholder="เลือกผลหลังซ่อม" searchable={false} options={STATUS_OPTIONS.map(([value,label])=>({value,label}))}/></div><div className="field"><label>อะไหล่ที่ใช้</label><input className="input" value={form.spare_parts} onChange={e=>patch("spare_parts",e.target.value)} placeholder="เช่น Heater / Sensor / O-Ring x2"/></div><div className="field"><label>หมายเหตุ</label><input className="input" value={form.remark} onChange={e=>patch("remark",e.target.value)} placeholder="ติดตามต่อ / รออะไหล่ / ข้อมูลเพิ่มเติม"/></div></div>
 
@@ -485,7 +486,7 @@ function Wizard({profile,onSaved}){
             <div><span>{isIJInjection?"System / Component · ระบบ / จุดเสีย":"จุดเสีย"}</span><b>{isIJInjection?`${selectedIJZone?.name_en||"-"} › ${selectedIJComponent?.name_en||"-"}`:(selectedPoint?.point_name||form.area_point_text||"-")}</b>{isIJInjection&&<small>{selectedIJZone?.name_th||"-"} › {selectedIJComponent?.name_th||"-"}</small>}</div><div><span>{isIJInjection?"Symptom · อาการ":"อาการ"}</span><b>{isIJInjection?(selectedIJSymptom?.name_en||"-"):(selectedProblem?.problem_name||form.symptom||"-")}</b>{isIJInjection&&<small>{selectedIJSymptom?.name_th||"-"}</small>}</div>
             <div><span>ความรุนแรง</span><b>{severityLabel(form.severity)}</b></div><div><span>ผลหลังซ่อม</span><b>{statusLabel(form.status)}</b></div>
             <div><span>สาเหตุ</span><b>{selectedCause?.cause_name||form.cause||"-"}</b></div><div><span>วิธีแก้ไข</span><b>{selectedAction?.action_name||form.action_taken||"-"}</b></div>
-            <div><span>เวลาเริ่ม/จบ</span><b className="mono">{form.start_time||"-"} - {form.end_time||"-"}</b></div><div><span>Loss Time</span><b className="mono">{loss} นาที</b></div>
+            <div><span>เวลาเริ่ม/จบ</span><b className="mono">{formatThaiDate(form.repair_date)} {form.start_time||"-"} – {formatThaiDate(form.finish_date)} {form.end_time||"-"}</b></div><div><span>Loss Time</span><b className="mono">{loss} นาที</b></div>
             <div className="full"><span>หมายเหตุ</span><b>{isIJMaterialLeak?`Mold Model: ${form.ij_mold_model}${form.remark?` | ${form.remark}`:""}`:(form.remark||"-")}</b></div>
           </div>
           <div className="review-photos"><div className="review-photos-head"><b>รูปประกอบ</b><span>{Object.values(files).filter(Boolean).length} รูป</span></div><div className="review-photos-grid">{[["Before","ก่อนซ่อม"],["Evidence","จุดเสีย"],["After","หลังซ่อม"]].map(([type,label])=>files[type]?<div key={type} className="review-photo-item"><img src={URL.createObjectURL(files[type])} alt={label}/><span>{label}</span></div>:<div key={type} className="review-photo-item empty"><Icon name="image" size={22}/><span>{label}</span><small>ยังไม่ได้แนบ</small></div>)}</div></div>
@@ -496,7 +497,7 @@ function Wizard({profile,onSaved}){
     {busy&&<div className="save-progress-card" role="status" aria-live="polite"><span className="save-progress-spinner"/><div><b>{saveStage||"กำลังบันทึก…"}</b><small>กรุณาอย่าปิดหน้านี้จนกว่าจะบันทึกเสร็จ</small></div></div>}
 
     <div className="wizard-actions">
-      {step>1?<button type="button" className="btn ghost" onClick={back}><span>←</span> ย้อนกลับ</button>:<button type="button" className="btn ghost" onClick={()=>{setForm(blankForm());setFiles({Before:null,Evidence:null,After:null});setValidationIssues([]);setQuery("")}}>ล้าง</button>}
+      {step>1?<button type="button" className="btn ghost" onClick={back}><span>←</span> ย้อนกลับ</button>:<button type="button" className="btn ghost" onClick={()=>{setForm(blankForm());setFiles({Before:null,Evidence:null,After:null});setValidationIssues([]);setQuery("")}}><ModernIcon name="refresh" size={18}/> ล้าง</button>}
       {step<6?<button type="button" className="btn primary" onClick={next}>ถัดไป <span>→</span></button>:<button type="button" className="btn primary" disabled={busy} onClick={submit}><Icon name="save" size={17}/>{busy?(saveStage||"กำลังบันทึก…"):"บันทึกรายงานซ่อม"}</button>}
     </div>
   </div>;
@@ -620,7 +621,7 @@ function ReportDetail({row,profile,onClose,onChanged}){
     }catch(e){setMsg(e.message||"ลบรายงานไม่สำเร็จ")}finally{setBusy(false)}
   }
 
-  const repairDate=formatThaiDate(row.started_at);
+  const repairDate=repairDateRange(row);
   const timeRange=row.time_missing?"ไม่ระบุเวลา":`${thaiTime(row.started_at)} - ${thaiTime(row.finished_at)}`;
   const reportNo=row.record_no||row.id?.slice(0,8)?.toUpperCase()||"-";
 
@@ -633,7 +634,7 @@ function ReportDetail({row,profile,onClose,onChanged}){
 
     {!editOpen&&<>
       <section className="history-time-overview">
-        <div className="history-time-card date"><span className="history-time-icon"><Icon name="calendar" size={21}/></span><div><small>วันที่ซ่อม</small><b>{repairDate}</b></div></div>
+        <div className="history-time-card date"><span className="history-time-icon"><Icon name="calendar" size={21}/></span><div><small>วันที่เริ่ม – เสร็จ</small><b>{repairDate}</b></div></div>
         <div className="history-time-card time"><span className="history-time-icon"><Icon name="clock" size={21}/></span><div><small>เวลาเริ่ม - จบ</small><b className="mono">{timeRange}</b></div></div>
         <div className={`history-time-card loss ${(row.loss_time_min||0)>=60?"high":""}`}><span className="history-time-icon"><Icon name="history" size={21}/></span><div><small>Downtime</small><b className="mono">{row.loss_time_min||0} นาที</b></div></div>
       </section>
@@ -701,14 +702,14 @@ function History({profile,refreshToken=0}){
   const activeFilterCount=[filters.q,filters.machine_id,filters.technician_id,filters.department_id,filters.status,filters.from,filters.to].filter(Boolean).length + (filters.mine?1:0) + (filters.show_deleted?1:0);
   const clear=()=>setFilters({q:"",machine_id:"",technician_id:"",department_id:"",status:"",from:"",to:"",mine:false,show_deleted:false});
   return <div className="stack history-page">
-    <div className="history-toolbar card flat"><div className="history-toolbar-head"><div><h2>{admin?"รายงานซ่อมทั้งหมด":supervisor?"ประวัติงานซ่อมทุกแผนก":"ประวัติการกรอก"}</h2><p>{readAll?"ค้นหาและดูรายละเอียดงานซ่อมจากทุกแผนก":"ค้นหาและดูรายละเอียดงานที่บันทึกย้อนหลัง"}</p></div><div className="history-toolbar-actions"><button className="btn ghost filter-toggle-btn" onClick={()=>setFiltersOpen(v=>!v)}><Icon name="filter" size={17}/>{filtersOpen?"ซ่อนตัวกรอง":"แสดงตัวกรอง"}{activeFilterCount>0&&<span className="filter-count-badge mono">{activeFilterCount}</span>}</button><button className="btn ghost refresh-btn" onClick={load}><Icon name="refresh" size={18}/>รีเฟรช</button></div></div>
+    <div className="history-toolbar card flat"><div className="history-toolbar-head"><div className="history-toolbar-copy"><h2>{admin?"รายงานซ่อมทั้งหมด":supervisor?"ประวัติงานซ่อมทุกแผนก":"รายการงานซ่อม"}</h2><p>{readAll?"ค้นหาและดูรายละเอียดงานซ่อมจากทุกแผนก":"ค้นหาและดูรายละเอียดงานที่บันทึกย้อนหลัง"}</p></div><div className="history-toolbar-actions"><button type="button" className="btn ghost filter-toggle-btn" aria-expanded={filtersOpen} onClick={()=>setFiltersOpen(v=>!v)}><ModernIcon name="filter" size={19}/><span className="history-action-label">{filtersOpen?"ซ่อนตัวกรอง":"ตัวกรอง"}</span>{activeFilterCount>0&&<span className="filter-count-badge mono">{activeFilterCount}</span>}</button><button type="button" className="btn ghost refresh-btn" aria-label="รีเฟรชประวัติ" disabled={loading} onClick={load}><ModernIcon name="refresh" size={19}/><span className="history-action-label">รีเฟรช</span></button></div></div>
       <div className="history-toolbar-summary"><span className="history-count"><b className="mono">{total}</b> รายการ</span></div>
       {filtersOpen&&<><div className="history-filter-grid"><div className="search-box history-search"><Icon name="search" size={18}/><input value={filters.q} onChange={e=>setFilters(f=>({...f,q:e.target.value}))} placeholder="ค้นหา: เครื่องจักร / อาการ / จุดที่เสีย / สาเหตุ…"/></div><SearchSelect value={filters.machine_id} onChange={v=>setFilters(f=>({...f,machine_id:v}))} placeholder="ทุกเครื่อง" options={machineOptions}/><SearchSelect value={filters.status} onChange={v=>setFilters(f=>({...f,status:v}))} placeholder="ทุกสถานะ" searchable={false} options={statusOptions}/>{readAll&&<><SearchSelect value={filters.department_id} onChange={v=>setFilters(f=>({...f,department_id:v}))} placeholder="ทุกแผนก" options={deptOptions}/><SearchSelect value={filters.technician_id} onChange={v=>setFilters(f=>({...f,technician_id:v}))} placeholder="ทุกช่าง" options={techOptions}/></>}<div className="date-field"><span>ตั้งแต่วันที่</span><input className="input" type="date" value={filters.from} onChange={e=>setFilters(f=>({...f,from:e.target.value}))}/></div><div className="date-field"><span>ถึงวันที่</span><input className="input" type="date" value={filters.to} onChange={e=>setFilters(f=>({...f,to:e.target.value}))}/></div><button className="btn ghost clear-filter" onClick={clear}>ล้างตัวกรอง</button></div>
       <div className="toolbar-options">{!readAll&&<label className="inline-check"><input type="checkbox" checked={filters.mine} onChange={e=>setFilters(f=>({...f,mine:e.target.checked}))}/> เฉพาะงานของฉัน</label>}</div></>}
     </div>
     {loading?<Loading/>:error?<ErrorState message={error} onRetry={load}/>:!rows.length?<Empty title="ไม่พบรายงานซ่อม" text="ลองเปลี่ยนคำค้นหาหรือช่วงวันที่"/>:<>
-      <div className="history-table-wrap premium-table-shell"><div className="history-table-caption"><div><span className="table-caption-dot"/><b>รายการงานซ่อม</b><small>แสดง {rows.length} รายการในหน้านี้</small></div><span className="history-count"><b className="mono">{total}</b> รายการทั้งหมด</span></div><table className="history-table premium"><thead><tr><th>วันที่ / เวลา</th><th>เครื่องจักร</th><th>จุดที่เสีย / อาการ</th><th>Downtime</th><th>ช่างผู้ซ่อม</th><th>สถานะ</th><th></th></tr></thead><tbody>{rows.map(r=><tr key={r.id} className={r.deleted_at?"deleted":""}><td><div className="table-date-cell"><span className="table-date-icon"><Icon name="calendar" size={17}/></span><div><b>{formatThaiDate(r.started_at)}</b><small><span className="mono table-time-range">{r.time_missing?"ไม่ระบุเวลา":`${thaiTime(r.started_at)} - ${thaiTime(r.finished_at)}`}</span><span className="mono table-report-id">{r.record_no||r.id.slice(0,8)}</span></small></div></div></td><td><div className="table-machine-cell"><span className="table-machine-icon"><Icon name="machine" size={18}/></span><div><b className="mono">{r.machine_no_snapshot}</b><small>{r.machine_name_snapshot}</small>{r.production_line_snapshot&&<span className="table-line-chip">{r.production_line_snapshot}</span>}</div></div></td><td><div className="table-problem-cell"><b>{r.area_point_snapshot||"-"}</b><span>{r.symptom||"-"}</span><small>{r.problem_type||""}</small></div></td><td><div className="table-loss-stack"><span className={`loss-pill mono ${(r.loss_time_min||0)>=60?"high":""}`}>{r.loss_time_min||0} นาที</span><small>{(r.loss_time_min||0)>=60?"Downtime สูง":"Downtime"}</small></div></td><td><div className="table-tech premium"><Avatar name={r.technician_name_snapshot} pathUrl={r.technician_photo_url} size={38}/><span><b>{r.technician_name_snapshot}</b><small>{r.technician_code_snapshot?`${r.technician_code_snapshot}${r.shift?` · กะ ${r.shift}`:""}`:(profile.role==="admin"?"Technician":"งานของแผนก")}</small></span></div></td><td><div className="table-status-stack"><Badge value={r.status}/><span className={`severity-mini ${r.severity}`}>{severityLabel(r.severity)}</span></div></td><td><button className="table-detail-btn" onClick={()=>setSelected(r)}><span>รายละเอียด</span><Icon name="chevron" size={15}/></button></td></tr>)}</tbody></table></div>
-      <div className="report-card-list mobile-history-cards">{rows.map(r=><button type="button" className={`report-card luxury ${r.deleted_at?"deleted":""}`} key={r.id} onClick={()=>setSelected(r)}><div className="report-card-timebar"><span><Icon name="calendar" size={14}/>{formatThaiDate(r.started_at)}</span><span><Icon name="clock" size={14}/><b className="mono">{r.time_missing?"ไม่ระบุเวลา":`${thaiTime(r.started_at)} - ${thaiTime(r.finished_at)}`}</b></span></div><div className="report-card-top"><div className="report-card-tech"><Avatar name={r.technician_name_snapshot} pathUrl={r.technician_photo_url} size={44}/><div><b>{r.technician_name_snapshot}</b><small>{r.technician_code_snapshot?`${r.technician_code_snapshot}${r.shift?` · กะ ${r.shift}`:""}`:"Technician"}</small></div></div><Badge value={r.status}/></div><div className="report-card-machine"><b className="mono">{r.machine_no_snapshot}</b><span>{r.machine_name_snapshot}</span></div><div className="report-card-problem"><b>{r.area_point_snapshot||"-"}</b><span>{r.symptom}</span></div><div className="report-card-chip-row"><span className="loss-pill mono">{r.loss_time_min||0} นาที</span><Badge value={r.severity}>{severityLabel(r.severity)}</Badge><span className="soft-chip">{r.production_line_snapshot||"ไม่ระบุไลน์"}</span></div><div className="report-card-footer"><span className="report-card-id mono">{r.id?.slice(0,8) || "-"}</span><span className="report-card-link">ดูรายละเอียด →</span></div></button>)}</div>
+      <div className="history-table-wrap premium-table-shell"><div className="history-table-caption"><div><span className="table-caption-dot"/><b>รายการงานซ่อม</b><small>แสดง {rows.length} รายการในหน้านี้</small></div><span className="history-count"><b className="mono">{total}</b> รายการทั้งหมด</span></div><table className="history-table premium"><thead><tr><th>วันที่ / เวลา</th><th>เครื่องจักร</th><th>จุดที่เสีย / อาการ</th><th>Downtime</th><th>ช่างผู้ซ่อม</th><th>สถานะ</th><th></th></tr></thead><tbody>{rows.map(r=><tr key={r.id} className={r.deleted_at?"deleted":""}><td><div className="table-date-cell"><span className="table-date-icon"><Icon name="calendar" size={17}/></span><div><b>{repairDateRange(r)}</b><small><span className="mono table-time-range">{r.time_missing?"ไม่ระบุเวลา":`${thaiTime(r.started_at)} - ${thaiTime(r.finished_at)}`}</span><span className="mono table-report-id">{r.record_no||r.id.slice(0,8)}</span></small></div></div></td><td><div className="table-machine-cell"><span className="table-machine-icon"><Icon name="machine" size={18}/></span><div><b className="mono">{r.machine_no_snapshot}</b><small>{r.machine_name_snapshot}</small>{r.production_line_snapshot&&<span className="table-line-chip">{r.production_line_snapshot}</span>}</div></div></td><td><div className="table-problem-cell"><b>{r.area_point_snapshot||"-"}</b><span>{r.symptom||"-"}</span><small>{r.problem_type||""}</small></div></td><td><div className="table-loss-stack"><span className={`loss-pill mono ${(r.loss_time_min||0)>=60?"high":""}`}>{r.loss_time_min||0} นาที</span><small>{(r.loss_time_min||0)>=60?"Downtime สูง":"Downtime"}</small></div></td><td><div className="table-tech premium"><Avatar name={r.technician_name_snapshot} pathUrl={r.technician_photo_url} size={38}/><span><b>{r.technician_name_snapshot}</b><small>{r.technician_code_snapshot?`${r.technician_code_snapshot}${r.shift?` · กะ ${r.shift}`:""}`:(profile.role==="admin"?"Technician":"งานของแผนก")}</small></span></div></td><td><div className="table-status-stack"><Badge value={r.status}/><span className={`severity-mini ${r.severity}`}>{severityLabel(r.severity)}</span></div></td><td><button className="table-detail-btn" onClick={()=>setSelected(r)}><span>รายละเอียด</span><Icon name="chevron" size={15}/></button></td></tr>)}</tbody></table></div>
+      <div className="report-card-list mobile-history-cards">{rows.map(r=><button type="button" className={`report-card luxury ${r.deleted_at?"deleted":""}`} key={r.id} onClick={()=>setSelected(r)}><div className="report-card-timebar"><span><ModernIcon name="calendar" size={16}/>{repairDateRange(r)}</span><span><ModernIcon name="history" size={16}/><b className="mono">{r.time_missing?"ไม่ระบุเวลา":`${thaiTime(r.started_at)} - ${thaiTime(r.finished_at)}`}</b></span></div><div className="report-card-top"><div className="report-card-tech"><Avatar name={r.technician_name_snapshot} pathUrl={r.technician_photo_url} size={44}/><div><b>{r.technician_name_snapshot}</b><small>{r.technician_code_snapshot?`${r.technician_code_snapshot}${r.shift?` · กะ ${r.shift}`:""}`:"Technician"}</small></div></div><Badge value={r.status}/></div><div className="report-card-machine"><span className="report-machine-icon"><ModernIcon name={groupIcon(`${r.machine_no_snapshot||""} ${r.machine_name_snapshot||""}`)} size={22}/></span><div className="report-machine-copy"><small>เครื่องจักร</small><b>{r.machine_no_snapshot||"-"}</b><span>{r.machine_name_snapshot||"-"}</span></div></div><div className="report-card-problem"><small>จุดที่เสีย / อาการ</small><b>{r.area_point_snapshot||"-"}</b><span>{r.symptom||"-"}</span></div><div className="report-card-chip-row"><span className="loss-pill mono">{r.loss_time_min||0} นาที</span><Badge value={r.severity}>{severityLabel(r.severity)}</Badge><span className="soft-chip">{r.production_line_snapshot||"ไม่ระบุไลน์"}</span></div><div className="report-card-footer"><span className="report-card-id mono">{r.id?.slice(0,8) || "-"}</span><span className="report-card-link">ดูรายละเอียด →</span></div></button>)}</div>
       <div className="pagination"><button className="btn ghost small" disabled={page===0||loading} onClick={()=>setPage(p=>Math.max(0,p-1))}>← ก่อนหน้า</button><span className="mono">{page*pageSize+1}-{Math.min(total,(page+1)*pageSize)} / {total}</span><button className="btn ghost small" disabled={(page+1)*pageSize>=total||loading} onClick={()=>setPage(p=>p+1)}>ถัดไป →</button></div>
     </>}
     {selected&&<ReportDetail row={selected} profile={profile} onClose={()=>setSelected(null)} onChanged={()=>{load();setSelected(null)}}/>}
@@ -717,7 +718,7 @@ function History({profile,refreshToken=0}){
 
 export default function RepairModule({profile,viewMode,go}){
   const admin=profile.role==="admin";const mode=admin?"history":viewMode||"wizard";
-  return <div className="stack repair-module"><section className={`hero repair-hero ${mode==="history"?"history-hero":""}`}><div className="hero-kicker">{admin?"REPAIR REPORT CONTROL":"TECHNICIAN PORTAL"}</div><h1>{admin?"รายงานซ่อม":mode==="history"?"ประวัติการกรอก":"กรอกรายงานซ่อมบำรุง"}</h1><p>{admin?"ตรวจสอบ ค้นหา แก้ไข และติดตามประวัติงานซ่อมทุกแผนก":mode==="history"?"ค้นหาและติดตามประวัติงานซ่อมของแผนก":"กรอกทีละขั้น ใช้งานง่าย และลดข้อมูลผิดพลาดบนมือถือ"}</p><div className="hero-meta"><span className="hero-chip">{profile.full_name}</span><span className="hero-chip mono">{profile.departments?.dept_code||"ALL"}</span>{profile.shift&&<span className="hero-chip mono">Shift {profile.shift}</span>}</div></section>
+  return <div className={`stack repair-module ${mode==="wizard"&&!admin?"repair-module-wizard":""}`}><section className={`hero repair-hero ${mode==="history"?"history-hero":""}`}><div className="hero-kicker">{admin?"REPAIR REPORT CONTROL":"TECHNICIAN PORTAL"}</div><h1>{admin?"รายงานซ่อม":mode==="history"?"ประวัติงานซ่อม":"กรอกรายงานซ่อมบำรุง"}</h1><p>{admin?"ตรวจสอบ ค้นหา แก้ไข และติดตามประวัติงานซ่อมทุกแผนก":mode==="history"?"ค้นหาและติดตามประวัติงานซ่อมของแผนก":"กรอกทีละขั้น ใช้งานง่าย และลดข้อมูลผิดพลาดบนมือถือ"}</p><div className="hero-meta"><span className="hero-chip">{profile.full_name}</span><span className="hero-chip mono">{profile.departments?.dept_code||"ALL"}</span>{profile.shift&&<span className="hero-chip mono">Shift {profile.shift}</span>}</div></section>
     {mode==="wizard"&&!admin?<Wizard profile={profile} onSaved={()=>go?.("history")}/>:<History profile={profile}/>} 
   </div>;
 }

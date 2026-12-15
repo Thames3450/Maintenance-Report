@@ -1,0 +1,151 @@
+/* v3.0.2 — technician portal: intentionally scoped to preserve admin and authentication. */
+.tech-portal{--tech-blue:#0759d5;--tech-ink:#10233e;--tech-muted:#52647c;--tech-border:#dbe6f3;--tech-nav-h:68px;background:#f2f6fc;color:var(--tech-ink)}
+.tech-portal .topbar{height:66px;padding:0 clamp(12px,3vw,26px);background:linear-gradient(115deg,#fff 12%,#edf5ff 85%);border-bottom:1px solid var(--tech-border);box-shadow:0 3px 12px #163a6a0a}
+.tech-portal .brand{gap:10px;min-width:0;max-width:100%;flex:0 1 auto}
+.tech-portal .brand-mark{flex:0 0 40px;width:40px;height:40px;background:#F3F6FF;color:inherit;border:0;border-radius:13px;box-shadow:none}
+.tech-portal .brand-title{font-weight:800;color:var(--tech-ink);font-size:clamp(13px,3.7vw,16px);display:block;letter-spacing:-.015em}
+.tech-portal .brand-sub{display:block;color:#5a7494;font-size:8px;letter-spacing:.07em;white-space:nowrap}
+.tech-portal .top-actions{margin-left:auto;flex-shrink:0}
+.tech-portal .top-actions .icon-btn{width:44px;height:44px;border:1px solid var(--tech-border);background:#fff;color:var(--tech-blue);border-radius:13px;display:grid;place-items:center}
+.tech-portal .repair-module-wizard .repair-hero{display:none}
+.tech-portal .repair-wizard-wrap{width:100%;gap:12px;align-items:start}
+.tech-portal .wizard-profile{padding:13px 15px;border:1px solid var(--tech-border);border-radius:17px!important;gap:10px;align-items:center;background:#fff!important;box-shadow:0 4px 15px #14396708}
+.tech-portal .wizard-profile-left{flex:1;min-width:0;gap:10px}
+.tech-portal .wizard-profile-left>div:last-child{min-width:0;flex:1}
+.tech-portal .wizard-profile-left .avatar{flex-shrink:0;background:#e7f1ff;color:var(--tech-blue);border:0;border-radius:12px;font-size:17px}
+.tech-portal .wizard-profile-left b{font-size:15px;line-height:1.35;overflow-wrap:anywhere}
+.tech-portal .wizard-profile-meta{display:flex;align-items:center;flex-wrap:wrap;gap:5px 8px;font-size:12px;color:var(--tech-muted);margin-top:5px}
+.tech-portal .wizard-dept-tag{background:#e7f1ff;color:#164e9f;border-radius:6px;padding:1px 7px;font-weight:700;font-size:11px}
+.tech-portal .wizard-profile-right{flex-shrink:0;display:flex;flex-direction:column;align-items:flex-end;border-left:1px solid var(--tech-border);padding-left:10px;gap:3px;max-width:45%}
+.tech-portal .wizard-profile-right span{font-size:12px;color:var(--tech-muted);display:flex;align-items:center;gap:4px;white-space:nowrap}
+.tech-portal .wizard-profile-right b{font-size:13px;color:var(--tech-ink);white-space:nowrap}
+.tech-portal .wizard-progress{background:white;border:1px solid var(--tech-border);border-radius:16px;padding:11px 13px 9px;box-shadow:0 3px 10px #14396707;min-width:0}
+.tech-portal .wizard-progress-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--tech-muted);margin:0 2px 3px}
+.tech-portal .wizard-progress-heading b{font-size:13px;color:var(--tech-blue);text-align:right}
+.tech-portal .wizard-steps{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0;background:none;border:0;margin:0;padding:0;overflow:visible;border-radius:0}
+.tech-portal .wizard-step{min-width:0;min-height:48px;padding:5px 0;gap:4px;position:relative;border:0;border-radius:0;box-shadow:none;background:transparent;opacity:1;display:flex;flex-direction:column;justify-content:flex-start;color:var(--tech-muted)}
+.tech-portal .wizard-step:not(:last-child)::after{content:"";position:absolute;left:50%;width:100%;top:21px;height:2px;background:#dce5f0;z-index:0;pointer-events:none}
+.tech-portal .wizard-step.done::after{background:#83afe9}
+.tech-portal .wizard-step-no{z-index:1;position:relative;width:34px;height:34px;display:grid;place-items:center;border-radius:50%;background:#e8edf5;border:3px solid #fff;color:#52647c;font:700 13px var(--mono)}
+.tech-portal .wizard-step.active .wizard-step-no{background:var(--tech-blue);color:white;box-shadow:0 0 0 2px #c6dcfb}
+.tech-portal .wizard-step.done .wizard-step-no{background:#dcecff;color:#0759d5}
+.tech-portal .wizard-step-label{font-size:11px;color:var(--tech-muted);font-weight:600;max-width:100%;white-space:normal;text-align:center;line-height:1.3}
+.tech-portal .wizard-step.active .wizard-step-label{color:var(--tech-blue);font-weight:800}
+.tech-portal .wizard-panel{min-height:0;border:1px solid var(--tech-border);border-radius:18px;background:white;padding:17px;box-shadow:0 4px 15px #14396708}
+.tech-portal .wizard-panel .card-title{margin-bottom:15px;gap:10px}
+.tech-portal .wizard-panel .card-title-ico{flex:0 0 44px;width:44px;height:44px;border-radius:12px;background:#eaf3ff;color:var(--tech-blue)}
+.tech-portal .wizard-panel .card-title h3{font-size:19px;font-weight:800;color:var(--tech-ink);line-height:1.4}
+.tech-portal .wizard-panel .card-title p{color:var(--tech-muted);font-size:12px;line-height:1.5}
+.tech-portal .wizard-panel .search-box{min-height:48px;border:1px solid #cddbef;border-radius:12px;background:#f9fbff;color:#50709a;gap:9px}
+.tech-portal .wizard-panel .search-box input{font-size:16px;line-height:1.4;appearance:none;min-width:0;outline:none}
+.tech-portal .wizard-panel .search-box input::-webkit-search-cancel-button{display:none}
+.tech-portal .wizard-search-clear{flex-shrink:0;border:0;background:#e9f1fb;color:#334b69;border-radius:8px;min-width:34px;min-height:34px;cursor:pointer;font-size:22px;line-height:1}
+.tech-portal .wizard-panel .selection-grid{gap:9px;margin-top:12px}
+.tech-portal .wizard-panel .select-card{display:grid;grid-template-columns:58px minmax(0,1fr) 34px;align-items:center;gap:11px;min-height:87px;padding:10px;border:1px solid var(--tech-border);border-radius:14px;background:white;box-shadow:0 3px 8px #14396706;touch-action:manipulation}
+.tech-portal .wizard-panel .select-card:hover{border-color:#8ab5ed;transform:none;background:#f8fbff}
+.tech-portal .wizard-panel .select-card.selected{border-color:var(--tech-blue);background:#f0f6ff;box-shadow:0 0 0 2px #0759d51a}
+.tech-portal .wizard-panel .select-card-media{width:58px;height:58px;border:0;background:linear-gradient(145deg,#edf5ff,#dceaff);border-radius:13px;box-shadow:none}
+.tech-portal .wizard-panel .select-card-icon{width:100%;height:100%;background:none;color:#2462ab}
+.tech-portal .wizard-panel .select-card-copy{min-width:0}
+.tech-portal .wizard-panel .select-card-copy b{font-size:16px;line-height:1.3;color:var(--tech-ink);overflow-wrap:anywhere}
+.tech-portal .wizard-panel .select-card-copy small{font-size:12px;line-height:1.35;color:var(--tech-muted)}
+.tech-portal .wizard-panel .select-card-copy .select-card-tag{display:inline-block;max-width:100%;border-radius:5px;padding:2px 6px;margin:0 0 3px;background:#eaf2fd;color:#205696;font-size:10px;line-height:1.4;font-weight:750;overflow-wrap:anywhere}
+.tech-portal .wizard-panel .select-card-mark{width:34px;height:34px;background:#edf4ff;color:var(--tech-blue);border-radius:10px;display:grid;place-items:center}
+.tech-portal .wizard-panel .select-card.selected .select-card-mark{background:var(--tech-blue);color:white}
+.tech-portal .wizard-actions{padding:11px;margin:0;gap:10px;background:#fff;border:1px solid var(--tech-border);border-radius:16px;box-shadow:0 4px 15px #14396708}
+.tech-portal .wizard-actions .btn{font-size:15px;min-height:48px;border-radius:12px;padding:0 12px;min-width:0}
+.tech-portal .wizard-actions .btn.primary{background:linear-gradient(145deg,#1470ed,#0753cb);color:white;box-shadow:0 3px 8px #0759d52b;font-weight:800}
+.tech-portal .wizard-actions .btn.ghost{border:1px solid #cfdaea;background:white;color:#344d6e}
+.tech-portal .wizard-actions .btn:disabled{opacity:.6;cursor:not-allowed}
+.tech-portal .repair-wizard-wrap :is(button,input,select,textarea):focus-visible,.tech-portal .bottom-nav button:focus-visible{outline:2px solid #0759d5;outline-offset:2px}
+.tech-portal .mvr-outline-icon{display:block;flex-shrink:0}
+@media(max-width:899px){
+ .tech-portal .desktop-nav,.tech-portal .user-chip{display:none!important}
+ .tech-portal .content{padding:12px 11px calc(var(--tech-nav-h) + 16px + env(safe-area-inset-bottom));width:100%}
+ .tech-portal .bottom-nav{height:calc(var(--tech-nav-h) + env(safe-area-inset-bottom));min-height:0;display:grid;grid-auto-columns:minmax(0,1fr);grid-template-columns:none;padding:5px 5px calc(5px + env(safe-area-inset-bottom));border-top:1px solid #dce6f3;background:#fff;box-shadow:0 -4px 16px #102c500b;gap:3px}
+ .tech-portal .bottom-nav button{border-radius:11px;min-width:0;min-height:48px;padding:4px 2px;gap:2px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#52647c;font-size:11px;line-height:1.2}
+ .tech-portal .bottom-nav button span:last-child{font-size:11px;white-space:nowrap}
+ .tech-portal .bottom-nav button .nav-ico{width:30px;height:27px;background:none}
+ .tech-portal .bottom-nav button.active{background:#e8f1ff;color:#0759d5;font-weight:800}
+ .tech-portal .bottom-nav button.active .nav-ico{background:none}
+ .tech-portal .repair-module-wizard{padding-bottom:68px}
+ .tech-portal .wizard-actions{position:fixed;left:0;right:0;bottom:calc(var(--tech-nav-h) + env(safe-area-inset-bottom));z-index:45;border-radius:16px 16px 0 0;border-width:1px 0 0;display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);padding:10px max(11px,env(safe-area-inset-left));box-shadow:0 -5px 18px #102c5010}
+ .tech-portal .wizard-actions .btn:last-child{margin-left:0;width:100%}
+ .tech-portal .wizard-panel .selection-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:599px){
+ .tech-portal .wizard-step-label{display:none}
+ .tech-portal .wizard-panel{padding:13px}
+ .tech-portal .wizard-panel .selection-grid{grid-template-columns:1fr}
+ .tech-portal .wizard-profile{padding:12px 10px}
+ .tech-portal .wizard-profile-left .avatar{width:38px!important;height:38px!important}
+ .tech-portal .wizard-profile-left b{font-size:14px}
+ .tech-portal .wizard-profile-right b{font-size:12px}
+}
+@media(max-width:350px){.tech-portal .brand-sub{display:none}.tech-portal .wizard-profile-left{gap:6px}.tech-portal .wizard-profile-right{padding-left:6px}.tech-portal .wizard-profile-left .avatar{width:31px!important;height:31px!important}.tech-portal .bottom-nav button span:last-child{font-size:10px}}
+@media(min-width:900px){.tech-portal .wizard-progress{padding:14px 20px}.tech-portal .wizard-step{min-height:61px}.tech-portal .wizard-actions{position:sticky;bottom:12px;z-index:20}.tech-portal .wizard-actions .btn{min-width:140px}}
+@media(prefers-reduced-motion:reduce){.tech-portal *{scroll-behavior:auto!important;transition:none!important}}
+
+/* v3.0.3 — mobile repair history. Shared report card markup, scoped portal layout. */
+.tech-portal .history-hero{padding:17px 18px;border-radius:17px;background:#174a92;box-shadow:none;min-height:0;gap:6px}
+.tech-portal .history-hero::after,.tech-portal .history-hero::before{display:none}
+.tech-portal .history-hero .hero-kicker{font-size:10px;letter-spacing:.07em}
+.tech-portal .history-hero h1{font-size:23px;line-height:1.35;margin:4px 0}
+.tech-portal .history-hero p{font-size:12px;line-height:1.5;margin:0;color:#e4eeff}
+.tech-portal .history-hero .hero-meta{margin-top:10px;gap:5px;flex-wrap:wrap}
+.tech-portal .history-hero .hero-chip{font-size:11px;padding:4px 8px;max-width:100%;overflow-wrap:anywhere;white-space:normal}
+.tech-portal .history-page{gap:12px}
+.tech-portal .history-toolbar.card.flat{padding:14px;border:1px solid var(--tech-border);border-radius:16px;background:#fff;box-shadow:0 3px 12px #14396708}
+.tech-portal .history-toolbar-head{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;margin:0}
+.tech-portal .history-toolbar-copy{min-width:0}
+.tech-portal .history-toolbar-head h2{font-size:18px;line-height:1.4;color:var(--tech-ink);margin:0}
+.tech-portal .history-toolbar-head p{font-size:12px;line-height:1.5;color:var(--tech-muted);margin:3px 0 0}
+.tech-portal .history-toolbar-actions{display:grid;grid-template-columns:minmax(122px,1fr) minmax(96px,1fr);gap:8px;min-width:0;width:auto;align-items:stretch}
+.tech-portal .history-toolbar-actions .btn{display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;width:100%;height:auto;min-height:44px;padding:8px 10px;margin:0;border-radius:10px;font-size:14px;white-space:nowrap;line-height:1.3;color:#24446d;box-shadow:none;background:#f8fbff;border:1px solid #d5e2f1}
+.tech-portal .history-toolbar-actions .btn[aria-expanded=true]{color:#0759d5;border-color:#91b8ed;background:#eaf3ff}
+.tech-portal .history-action-label{white-space:nowrap}
+.tech-portal .filter-count-badge{min-width:20px;height:20px;padding:0 5px;flex-shrink:0}
+.tech-portal .history-toolbar-summary{justify-content:flex-start;margin:10px 0 0;padding:8px 0 0;border-top:1px solid #e6edf6}
+.tech-portal .history-count{margin:0;font-size:12px;color:var(--tech-muted)}
+.tech-portal .history-count b{font:700 15px var(--font);color:#0759d5}
+.tech-portal .history-filter-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));margin-top:12px;gap:9px}
+.tech-portal .history-filter-grid .history-search{grid-column:1/-1}
+.tech-portal .history-filter-grid .input,.tech-portal .history-filter-grid .search-box input{font-size:16px;min-width:0}
+.tech-portal .history-filter-grid .date-field{min-width:0}
+.tech-portal .report-card.luxury{text-align:left;padding:13px;border-radius:15px;border:1px solid var(--tech-border);background:#fff;box-shadow:0 3px 12px #14396708;min-width:0}
+.tech-portal .report-card.luxury::before{height:3px;background:#3175dc}
+.tech-portal .report-card-timebar{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px;padding:8px 10px;margin:1px 0 11px;background:#f4f7fc;border:0;border-radius:10px}
+.tech-portal .report-card-timebar>span{font-size:12px;color:#4e627d;line-height:1.4;min-width:0;overflow-wrap:anywhere}
+.tech-portal .report-card-timebar b{font-size:12px;color:#213955;white-space:normal}
+.tech-portal .report-card-top{gap:8px;align-items:center;flex-wrap:wrap}
+.tech-portal .report-card-tech{min-width:0;flex:1 1 170px;text-align:left}
+.tech-portal .report-card-tech .avatar{flex-shrink:0}
+.tech-portal .report-card-tech>div:last-child{min-width:0;overflow-wrap:anywhere}
+.tech-portal .report-card-tech b{font-size:14px;color:var(--tech-ink);line-height:1.4}
+.tech-portal .report-card-tech small{font-size:12px;color:var(--tech-muted)}
+/* The machine block is shared with Admin's mobile history cards. */
+.report-card.luxury .report-card-machine{display:flex;align-items:center;gap:10px;text-align:left;min-width:0}
+.report-machine-icon{width:40px;height:40px;flex:0 0 40px;border-radius:10px;background:#eaf2ff;color:#2462ab;display:grid;place-items:center}
+.report-machine-copy{min-width:0;flex:1;display:grid;gap:2px;text-align:left;overflow-wrap:anywhere}
+.report-machine-copy small,.report-card-problem>small{display:block;font-size:11px;font-weight:600;color:#536680;line-height:1.4}
+.report-machine-copy b{font-size:15px;font-weight:750;color:#142b45;line-height:1.4}
+.report-machine-copy>span{font-size:13px;color:#536680;line-height:1.4}
+.tech-portal .report-card.luxury .report-card-machine{margin-top:12px;padding:10px;background:#f7faff;border:1px solid #e0eaf6;border-radius:12px}
+.tech-portal .report-card.luxury .report-card-problem{margin-top:12px;padding:0 2px;text-align:left;overflow-wrap:anywhere}
+.tech-portal .report-card.luxury .report-card-problem b{font-size:15px;margin-top:3px;display:block;line-height:1.4}
+.tech-portal .report-card.luxury .report-card-problem span{font-size:13px;line-height:1.5;color:#4e627d}
+.tech-portal .report-card-chip-row{gap:6px;margin-top:11px}
+.tech-portal .report-card-footer{margin-top:10px;padding-top:10px;min-height:31px;align-items:center}
+.tech-portal .report-card-link{font-size:13px;color:#0759d5}
+.tech-portal .report-card-id{font-size:11px;color:#536680;overflow-wrap:anywhere}
+.tech-portal .report-card:focus-visible{outline:2px solid #0759d5;outline-offset:2px}
+@media(max-width:767px){
+ .tech-portal .history-toolbar-head{grid-template-columns:minmax(0,1fr);gap:11px}
+ .tech-portal .history-toolbar-actions{grid-template-columns:minmax(0,1fr) minmax(0,1fr);width:100%}
+ .tech-portal .history-filter-grid{grid-template-columns:minmax(0,1fr)}
+ .tech-portal .history-toolbar-actions .btn{font-size:14px;padding:8px 7px}
+ .tech-portal .history-hero{padding:13px 15px}
+ .tech-portal .history-hero h1{font-size:21px}
+ .tech-portal .history-hero p{font-size:12px}
+}
+@media(max-width:350px){.tech-portal .report-card-timebar{justify-content:flex-start}.tech-portal .history-toolbar-actions .btn{font-size:13px;gap:4px}}

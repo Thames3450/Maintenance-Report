@@ -132,6 +132,14 @@ export function severityLabel(value) {
   return ({ low: "เล็กน้อย", medium: "ปานกลาง", high: "รุนแรง" })[value] || value;
 }
 
+// Existing Auth accounts only; no new users, no role changes and no service key.
+export async function requestEmailLogin(email) {
+  const sb = requireSupabase();
+  const redirect = new URL(window.location.pathname, window.location.origin).href;
+  const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false, emailRedirectTo: redirect } });
+  if (error) throw new Error("ไม่สามารถส่งลิงก์เข้าสู่ระบบได้ กรุณาตรวจสอบบัญชีหรือรอสักครู่แล้วลองใหม่");
+}
+
 export async function loginAdmin(username, password) {
   requireSupabase();
   const user = clean(username).toLowerCase();
@@ -205,7 +213,7 @@ export async function loadMyProfile({ timeoutMs = 8000 } = {}) {
     error.code = "PROFILE_NOT_FOUND";
     throw error;
   }
-  if (!data.is_active) {
+  if (!data.is_active || !["admin", "technician", "supervisor"].includes(data.role)) {
     const error = new Error("บัญชีนี้ถูกปิดใช้งาน กรุณาติดต่อผู้ดูแลระบบ");
     error.code = "PROFILE_DISABLED";
     throw error;

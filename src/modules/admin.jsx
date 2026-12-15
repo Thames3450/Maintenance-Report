@@ -1,3 +1,4 @@
+import DataQuality from "./data_quality.jsx";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   requireSupabase, uploadProfilePhoto, uploadMachinePhoto, provisionAdminPassword, signedImageUrl,
@@ -15,6 +16,7 @@ const weeklyBlank=()=>({id:"",week_start:startOfWeekISO(),day_of_week:1,departme
 const masterBlank=(type="problem")=>({id:"",type,department_code:"MVR",code:"",name:"",category:"",is_active:true,machine_ids:[]});
 const pointBlank={id:"",machine_id:"",point_code:"",point_name:"",is_active:true};
 const TABS=[
+  ["quality","คุณภาพข้อมูล","report"],
   ["departments","แผนก","admin"],["machines","เครื่องจักร","machine"],["users","จัดการช่าง","user"],["teams","ทีมช่างตามแผนก","team"],
   ["masters","Master ตามเครื่อง","list"],["plans","แผน PM","pm"],["weekly","TPM สัปดาห์","calendar"]
 ];
@@ -23,8 +25,8 @@ function Toggle({checked,onChange,label}){return <label className="switch-row"><
 function PanelTitle({title,sub,action}){return <div className="section-title"><div><h2>{title}</h2>{sub&&<p>{sub}</p>}</div>{action}</div>}
 function FormMessage({msg}){return msg?<div className={`notice ${msg.includes("เรียบร้อย")?"success":"danger"}`}><Icon name={msg.includes("เรียบร้อย")?"check":"alert"} size={18}/><span>{msg}</span></div>:null}
 
-export default function AdminModule({profile}){
-  const [tab,setTab]=useState("teams"),[editor,setEditor]=useState(""),[loading,setLoading]=useState(true),[error,setError]=useState(""),[msg,setMsg]=useState("");
+export default function AdminModule({profile,go}){
+  const [tab,setTab]=useState("quality"),[editor,setEditor]=useState(""),[loading,setLoading]=useState(true),[error,setError]=useState(""),[msg,setMsg]=useState("");
   const [departments,setDepartments]=useState([]),[groups,setGroups]=useState([]),[machines,setMachines]=useState([]),[profiles,setProfiles]=useState([]),[plans,setPlans]=useState([]),[weekly,setWeekly]=useState([]),[lines,setLines]=useState([]);
   const [problems,setProblems]=useState([]),[causes,setCauses]=useState([]),[actions,setActions]=useState([]),[points,setPoints]=useState([]),[machineProblemMap,setMachineProblemMap]=useState([]),[machineCauseMap,setMachineCauseMap]=useState([]),[machineActionMap,setMachineActionMap]=useState([]);
   const [photoUrls,setPhotoUrls]=useState({});
@@ -187,8 +189,8 @@ export default function AdminModule({profile}){
 
   return <div className="stack admin-settings-root">
     <section className="hero admin-hero compact-admin-hero">
-      <div className="hero-kicker">ADMIN CONTROL CENTER</div>
-      <h1>ศูนย์ผู้ดูแลระบบ</h1>
+      <div className="hero-kicker">DATA MANAGEMENT CENTER</div>
+      <h1>ศูนย์จัดการข้อมูลและระบบ</h1>
       <p>จัดการแผนก เครื่องจักร ทีมช่าง Master Data และแผน PM/TPM จากจุดเดียว</p>
       <div className="hero-meta"><span className="hero-chip">Admin</span><span className="hero-chip mono">{profiles.length} users</span><span className="hero-chip mono">{machines.length} machines</span></div>
     </section>
@@ -196,6 +198,7 @@ export default function AdminModule({profile}){
     <div className="admin-nav-grid modern-admin-nav">{TABS.map(([k,l,icon])=><button key={k} className={`admin-nav-card ${tab===k?"active":""}`} onClick={()=>{setTab(k);setMsg("");setEditor("")}}><span className="admin-nav-icon"><Icon name={icon} size={24}/></span><span>{l}</span><small>{k==="teams"?`${technicians.filter(x=>x.is_active).length} ช่าง Active`:k==="machines"?`${machines.length} เครื่อง`:k==="plans"?`${plans.length} แผน`:"จัดการ"}</small></button>)}</div>
     <FormMessage msg={msg}/>
 
+    {tab==="quality"&&profile.role==="admin"&&<DataQuality go={go}/>}
     {tab==="departments"&&<section className="admin-section-card">
       <PanelTitle title="แผนก" sub="เลือกการ์ดเพื่อแก้ไขโหมดการกรอกของแต่ละแผนก" action={<button className="btn primary" onClick={()=>{setDept(deptBlank);setEditor("department")}}><Icon name="plus" size={15}/>เพิ่มแผนก</button>}/>
       <div className="settings-card-grid department-card-grid">{departments.map(d=><button type="button" className="settings-item-card" key={d.id} onClick={()=>{setDept({...deptBlank,...d,required_image_types:d.required_image_types||[]});setEditor("department")}}>

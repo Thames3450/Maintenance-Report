@@ -1,10 +1,10 @@
 import { ModernIcon } from "./components/ModernIcon.jsx";
 import React, { useEffect, useMemo, useState } from "react";
 import {
-  isConfigured, loadMyProfile, requestEmailLogin, loginTechnician, requireSupabase, resetLocalSession, signOut,
+  isConfigured, loadMyProfile, requestEmailLogin, verifyEmailLoginCode, loginTechnician, requireSupabase, resetLocalSession, signOut,
   formatThaiDate, localDateISO, localDayStartUTC, localNextDayStartUTC
 } from "../core.js";
-import { classifyLoginIdentifier } from "./lib/loginIdentifier.js";
+import { classifyLoginIdentifier, isInvalidProfileSession } from "./lib/loginIdentifier.js";
 import { Icon, Loading, ErrorState } from "./components/UI.jsx";
 import RepairModule from "../repair.js";
 import PMModule from "../pm.js";
@@ -55,32 +55,36 @@ function useHashRoute(){
 }
 
 function Login({notice=""}){
-  const [code,setCode]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(""),[info,setInfo]=useState("");
+  const [code,setCode]=useState(""),[email,setEmail]=useState(""),[otp,setOtp]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(""),[info,setInfo]=useState("");
   async function submit(e){
     e.preventDefault();setError("");setInfo("");setBusy(true);
     try{
+      if(email){await verifyEmailLoginCode(email,otp);return}
       const identifier=classifyLoginIdentifier(code);
       if(identifier.kind==="employee") await loginTechnician(identifier.value);
       else {
         await requestEmailLogin(identifier.value);
-        setInfo("หากอีเมลนี้มีบัญชีและระบบอนุญาตให้ส่งอีเมล กรุณาเปิดลิงก์เข้าสู่ระบบจากกล่องจดหมาย (ตรวจสอบ Spam ด้วย)");
+        setEmail(identifier.value);setOtp("");
+        setInfo("เปิดอีเมลฉบับล่าสุดแล้วกรอกรหัส OTP ด้านล่าง หากอีเมลมีเฉพาะลิงก์ สามารถใช้ลิงก์เดิมได้");
       }
     }
     catch(err){setError(err.message||"เข้าสู่ระบบไม่สำเร็จ")}
     finally{setBusy(false)}
   }
+  async function resend(){setBusy(true);setError("");setInfo("");try{await requestEmailLogin(email);setOtp("");setInfo("กรุณาตรวจสอบอีเมลฉบับล่าสุด (รวมถึง Spam)")}catch(err){setError(err.message||"ส่งอีเมลไม่สำเร็จ")}finally{setBusy(false)}}
+  function back(){setEmail("");setOtp("");setError("");setInfo("")}
   return <div className="auth-page"><div className="auth-card">
     <div className="auth-brand"><div className="auth-mark"><Icon name="repair" size={30}/></div><div><h1>MVR Smart Maintenance</h1><small>MAINTENANCE MANAGEMENT SYSTEM</small></div></div>
     <span className="auth-badge">Employee Access</span>
-    <h2 className="auth-title">เข้าสู่ระบบ</h2>
-    <p className="auth-desc">ช่างและหัวหน้างานใช้รหัสพนักงาน ผู้ดูแลระบบใช้อีเมลที่ผูกกับบัญชีเพื่อรับลิงก์เข้าสู่ระบบ ไม่ต้องจำรหัสผ่าน ระบบเปิดเมนูตามสิทธิ์ที่กำหนดไว้</p>
+    <h2 className="auth-title">{email?"ยืนยันตัวตน":"เข้าสู่ระบบ"}</h2>
+    <p className="auth-desc">{email?`ใช้รหัสจากอีเมล ${email} เพื่อยืนยันบัญชี` : "ช่างและหัวหน้างานใช้รหัสพนักงาน ผู้ดูแลระบบยืนยันอีเมลเมื่อไม่มีเซสชัน ระบบจะจดจำการเข้าสู่ระบบบนเบราว์เซอร์เดิม หากเป็นอุปกรณ์ร่วมกัน โปรดออกจากระบบเมื่อใช้งานเสร็จ"}</p>
     <form onSubmit={submit}>
-      <label htmlFor="login-identifier">รหัสพนักงาน / อีเมล</label>
-      <input id="login-identifier" className="auth-input" value={code} onChange={e=>{setCode(e.target.value);setError("");setInfo("")}} autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="รหัสพนักงาน หรืออีเมล" required disabled={busy}/>
-      {notice&&<div className="auth-notice"><Icon name="warning" size={17}/><span>{notice}</span></div>}
-      {error&&<div className="auth-error" role="alert">{error}</div>}
+      {email?<><label htmlFor="login-otp">รหัส OTP จากอีเมล</label><input id="login-otp" className="auth-input mono" value={otp} onChange={e=>{setOtp(e.target.value.replace(/[^0-9]/g,"").slice(0,10));setError("")}} inputMode="numeric" autoComplete="one-time-code" placeholder="กรอกรหัสที่ได้รับ" required disabled={busy}/></>:<><label htmlFor="login-identifier">รหัสพนักงาน / อีเมล</label><input id="login-identifier" className="auth-input" value={code} onChange={e=>{setCode(e.target.value);setError("");setInfo("")}} autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="รหัสพนักงาน หรืออีเมล" required disabled={busy}/></>}
+      {notice&&!email&&<div className="auth-notice"><Icon name="warning" size={17}/><span>{notice}</span></div>}
+      {error&&<div className="auth-error" role="alert">{error}{!email&&/^\d{4,16}$/.test(code.trim())?<p>หากเป็นผู้ดูแลระบบ ให้กรอกอีเมลที่ผูกกับบัญชีเพื่อยืนยันตัวตน</p>:null}</div>}
       {info&&<div className="auth-notice" role="status">{info}</div>}
-      <button className="auth-submit" disabled={busy}>{busy?"กำลังตรวจสอบ…":"เข้าสู่ระบบ"}</button>
+      <button className="auth-submit" disabled={busy}>{busy?"กำลังตรวจสอบ…":email?"ยืนยันรหัส":"เข้าสู่ระบบ"}</button>
+      {email&&<div className="auth-otp-actions"><button type="button" onClick={back} disabled={busy}>เปลี่ยนอีเมล</button><button type="button" onClick={resend} disabled={busy}>ส่งรหัสใหม่</button></div>}
     </form>
     <p className="auth-foot">Supabase Auth · Row Level Security · Private Storage</p>
   </div></div>;
@@ -139,7 +143,7 @@ function AdminSidebar({route,profile,go,logout,open,onClose}){
 }
 
 export default function App(){
-  const [route,go]=useHashRoute(),[session,setSession]=useState(undefined),[profile,setProfile]=useState(null),[error,setError]=useState(""),[authNotice,setAuthNotice]=useState(""),[sidebarOpen,setSidebarOpen]=useState(false);
+  const [route,go]=useHashRoute(),[session,setSession]=useState(undefined),[profile,setProfile]=useState(null),[error,setError]=useState(""),[authNotice,setAuthNotice]=useState(""),[sidebarOpen,setSidebarOpen]=useState(false),[profileRetry,setProfileRetry]=useState(0);
   useEffect(()=>{if("serviceWorker" in navigator)navigator.serviceWorker.register(`${import.meta.env.BASE_URL||"./"}sw.js`,{scope:import.meta.env.BASE_URL||"./"}).catch(()=>{})},[]);
   useEffect(()=>{
     if(!isConfigured){setSession(null);return}
@@ -154,21 +158,21 @@ export default function App(){
     setProfile(null);setError("");
     loadMyProfile({timeoutMs:8000}).then(p=>{if(!ok)return;if(!p){const e=new Error("ไม่พบโปรไฟล์ผู้ใช้งาน");e.code="PROFILE_NOT_FOUND";throw e}setProfile(p);setAuthNotice("")}).catch(async e=>{
       if(!ok)return;
-      const stale=["PROFILE_NOT_FOUND","PROFILE_DISABLED","AUTH_TIMEOUT"].includes(e?.code)||/JWT|token|session|เซสชัน/i.test(e?.message||"");
+      const stale=isInvalidProfileSession(e);
       if(stale){
         await resetLocalSession();
         if(ok){setProfile(null);setError("");setAuthNotice("ระบบล้างเซสชันเดิมให้แล้ว กรุณาเข้าสู่ระบบใหม่ด้วยรหัสพนักงานหรืออีเมลที่เชื่อมกับบัญชี");setSession(null);location.hash=""}
       }else{setError(e?.message||"โหลดสิทธิ์ผู้ใช้งานไม่สำเร็จ");setProfile(null)}
     });
     return()=>{ok=false}
-  },[session?.user?.id]);
+  },[session?.user?.id,profileRetry]);
   const admin=profile?.role==="admin",supervisor=profile?.role==="supervisor";const allowed=useMemo(()=>supervisor?SUPERVISOR_NAV:(admin?ADMIN_NAV:TECH_NAV),[admin,supervisor]);
   useEffect(()=>{if(profile&&!allowed.some(n=>n.key===route))go(admin?"home":supervisor?"history":"repair")},[profile,route,admin,supervisor,allowed]);
   async function logout(){await signOut();location.hash=""}
   if(!isConfigured)return <div className="state"><div className="state-box"><h3>ยังไม่ได้ตั้งค่า Supabase</h3><p>ไม่พบค่าการเชื่อมต่อใน <span className="mono">.env</span></p></div></div>;
   if(session===undefined)return <Loading text="กำลังตรวจสอบเซสชัน…"/>;
   if(!session)return <Login notice={authNotice}/>;
-  if(error)return <ErrorState message={error}/>;
+  if(error)return <div><ErrorState message={error} onRetry={()=>setProfileRetry(x=>x+1)}/><button className="btn ghost" onClick={logout}>ออกจากระบบ</button></div>;
   if(!profile)return <Loading text="กำลังโหลดสิทธิ์ผู้ใช้งาน…"/>;
   const safeRoute=admin?route:supervisor?(["history","spare"].includes(route)?route:"history"):(["repair","history","pm","spare","notify"].includes(route)?route:"repair");
   const View=(safeRoute==="repair"||safeRoute==="history")?RepairModule:safeRoute==="pm"?PMModule:safeRoute==="admin"?AdminModule:safeRoute==="work"?WorkBoard:safeRoute==="team"?TeamManagement:safeRoute==="mywork"?MyWorkspace:safeRoute==="spare"?SpareRequests:safeRoute==="notify"?NotificationsModule:safeRoute==="central"?CentralData:safeRoute==="audit"?AuditCenter:safeRoute==="machine360"?MachineProfile:safeRoute==="intelligence"?Intelligence:safeRoute==="rca"?RCA:null;

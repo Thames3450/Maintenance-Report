@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { verifyExistingEmailSession } from "./src/lib/loginIdentifier.js";
 
 export const CONFIG = Object.freeze({
   supabaseUrl: String(import.meta.env.VITE_SUPABASE_URL || "").trim(),
@@ -138,6 +139,10 @@ export async function requestEmailLogin(email) {
   const redirect = new URL(window.location.pathname, window.location.origin).href;
   const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false, emailRedirectTo: redirect } });
   if (error) throw new Error("ไม่สามารถส่งลิงก์เข้าสู่ระบบได้ กรุณาตรวจสอบบัญชีหรือรอสักครู่แล้วลองใหม่");
+}
+
+export async function verifyEmailLoginCode(email, token) {
+  return verifyExistingEmailSession(requireSupabase().auth, email, token);
 }
 
 export async function loginAdmin(username, password) {
